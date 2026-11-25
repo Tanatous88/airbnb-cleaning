@@ -1,0 +1,29 @@
+# >>> claude-worklog baseline >>>
+*.stl
+*.3mf
+*.obj
+*.step
+*.stp
+*.blend
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.gguf
+*.onnx
+*.bin
+*.iso
+*.dmg
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.mp4
+*.mov
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+# <<< claude-worklog baseline <<<
