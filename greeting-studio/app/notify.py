@@ -97,6 +97,7 @@ def build_summary(conn, today: date = None, link: str = None):
         "SELECT q.kind, q.status, q.error, q.guest_name, u.name AS unit_name, "
         "s.checkin_date AS arrival_date FROM daily_queue q JOIN units u ON u.id = q.unit_id "
         "LEFT JOIN stays s ON s.id = q.stay_id WHERE q.checkin_date = ? AND q.status != 'sent' "
+        "AND (s.id IS NULL OR COALESCE(s.cancelled_at, '') = '') "
         "ORDER BY s.checkin_date, u.name", (today.isoformat(),)).fetchall()
     welcome = [r for r in rows if (r["kind"] or "arrival") == "arrival"]
     midstay = [r for r in rows if r["kind"] == "midstay"]

@@ -456,6 +456,9 @@ def stay_dict(conn, row) -> dict:
     except ValueError:
         s["days_until_checkin"] = None
         s["greeting_due"] = False
+    s["cancelled"] = bool((s.get("cancelled_at") or "").strip())
+    if s["cancelled"]:
+        s["greeting_due"] = False
     s["prior_stays"] = queue_mod.prior_stays(conn, row)
     return s
 
@@ -593,6 +596,7 @@ def dashboard():
         horizon = (today + timedelta(days=7)).isoformat()
         rows = conn.execute(
             "SELECT * FROM stays WHERE checkin_date >= ? AND checkin_date <= ? "
+            "AND COALESCE(cancelled_at, '') = '' "
             "ORDER BY checkin_date", (today.isoformat(), horizon)).fetchall()
         stays = [stay_dict(conn, r) for r in rows]
         # Greeting-due first, then by date
@@ -896,7 +900,7 @@ def auto_draft_reviews() -> dict:
         today = date.today()
         rows = conn.execute(
             "SELECT * FROM stays s WHERE substr(s.checkout_date, 1, 10) >= ? "
-            "AND substr(s.checkout_date, 1, 10) < ? "
+            "AND substr(s.checkout_date, 1, 10) < ? AND COALESCE(s.cancelled_at, '') = '' "
             "AND COALESCE(s.review_posted_at, '') = '' "
             "AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.stay_id = s.id) "
             "ORDER BY s.checkout_date LIMIT ?",
@@ -926,7 +930,7 @@ def reviews_due(conn, today: date) -> list:
         "(SELECT COUNT(*) FROM reviews r WHERE r.stay_id = s.id) AS draft_count "
         "FROM stays s JOIN units u ON u.id = s.unit_id "
         "WHERE substr(s.checkout_date, 1, 10) >= ? AND substr(s.checkout_date, 1, 10) <= ? "
-        "AND COALESCE(s.review_posted_at, '') = '' "
+        "AND COALESCE(s.review_posted_at, '') = '' AND COALESCE(s.cancelled_at, '') = '' "
         "ORDER BY s.checkout_date",
         ((today - timedelta(days=REVIEW_WINDOW_DAYS)).isoformat(), today.isoformat())).fetchall()
     out = []
@@ -950,6 +954,26 @@ def mark_review_posted(stay_id: int, body: ReviewPostedIn):
         conn.execute("UPDATE stays SET review_posted_at = ? WHERE id = ?",
                      (db.now() if body.posted else "", stay_id))
         conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+class CancelledIn(BaseModel):
+    cancelled: bool = True
+
+
+@app.post("/api/stays/{stay_id}/cancelled")
+def mark_stay_cancelled(stay_id: int, body: CancelledIn):
+    """Hide a cancelled booking everywhere (dashboard, queue, reviews), or bring it back."""
+    conn = db.connect()
+    try:
+        stay = get_stay_or_404(conn, stay_id)
+        conn.execute("UPDATE stays SET cancelled_at = ? WHERE id = ?",
+                     (db.now() if body.cancelled else "", stay_id))
+        conn.commit()
+        queue_mod.audit("stay_cancelled" if body.cancelled else "stay_restored", "",
+                        stay["guest_name"], f"stay {stay_id}, by hand")
         return {"ok": True}
     finally:
         conn.close()
@@ -1006,7 +1030,8 @@ def get_queue():
             "SELECT q.*, u.name AS unit_name, s.checkin_date AS arrival_date "
             "FROM daily_queue q JOIN units u ON u.id = q.unit_id "
             "LEFT JOIN stays s ON s.id = q.stay_id "
-            "WHERE q.checkin_date = ? ORDER BY q.status = 'sent', s.checkin_date, u.name",
+            "WHERE q.checkin_date = ? AND (s.id IS NULL OR COALESCE(s.cancelled_at, '') = '') "
+            "ORDER BY q.status = 'sent', s.checkin_date, u.name",
             (today,)).fetchall()
         summary_raw = db.get_setting(conn, "queue_last_summary", "")
         items = []

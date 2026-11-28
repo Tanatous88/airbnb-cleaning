@@ -217,6 +217,8 @@ def init_db() -> None:
         # Links / phone numbers in a Claude draft that the host didn't write
         "ALTER TABLE daily_queue ADD COLUMN warning TEXT DEFAULT ''",
         "ALTER TABLE reviews ADD COLUMN warning TEXT DEFAULT ''",
+        # When the calendar sync (or the host) found this booking cancelled
+        "ALTER TABLE stays ADD COLUMN cancelled_at TEXT DEFAULT ''",
     ):
         try:
             conn.execute(ddl)

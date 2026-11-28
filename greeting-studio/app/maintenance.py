@@ -193,7 +193,8 @@ def health_report(conn, started_at: str) -> dict:
 
     attention = []
     upcoming = conn.execute(
-        "SELECT * FROM stays WHERE checkin_date >= ? AND checkin_date <= ? ORDER BY checkin_date",
+        "SELECT * FROM stays WHERE checkin_date >= ? AND checkin_date <= ? "
+        "AND COALESCE(cancelled_at, '') = '' ORDER BY checkin_date",
         (today.isoformat(), (today + timedelta(days=ATTENTION_DAYS)).isoformat())).fetchall()
     by_id = {u["id"]: u for u in unit_rows}
     for s in upcoming:
