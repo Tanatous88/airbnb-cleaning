@@ -103,6 +103,14 @@ timing (on check-in day, the day before, or 2 days before):
   and party size, merged into the same stays by confirmation code. Listing-name →
   unit mapping is the editable `listing_aliases` JSON in Settings.
 
+**Cancelled bookings** are detected by the sync: a stay with an Airbnb confirmation
+code that is no longer on its unit's Airbnb calendar (and hasn't checked out yet), or
+that the Hosting Schedules calendar marks cancelled, is marked cancelled and hidden from
+the dashboard, the morning queue, Reviews due and the Health page. Direct stays (no
+confirmation code) and past stays are never touched, a feed that fails to download
+cancels nothing, and a booking that reappears is restored. A stay page also has **Mark as
+cancelled** / **Restore** for cases the sync can't see (e.g. a unit with no Airbnb feed).
+
 If the calendar feeds left out a guest's name, the queue reads it from the Airbnb
 message thread ("Sent by Melissa · Booker") and fills it in on the stay. A stay whose
 name still can't be found is queued as **needs setup** — the app will never send

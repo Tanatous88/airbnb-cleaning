@@ -219,13 +219,55 @@ def _upsert_stay(conn, unit_id: int, s: dict) -> str:
     return "added"
 
 
+def _mark_cancelled(conn, code: str, summary: dict, why: str) -> None:
+    code = (code or "").strip()
+    if not code:
+        return
+    row = conn.execute("SELECT * FROM stays WHERE confirmation_code = ? "
+                       "AND COALESCE(cancelled_at, '') = ''", (code,)).fetchone()
+    if row is None:
+        return
+    conn.execute("UPDATE stays SET cancelled_at = ? WHERE id = ?", (db.now(), row["id"]))
+    summary["cancelled"] += 1
+    audit("stay_cancelled", "", row["guest_name"], f"stay {row['id']} {code}: {why}")
+
+
+def _reconcile_cancellations(conn, unit, raw_feed: str, feed_stays: list, summary: dict) -> None:
+    """A booking that vanished from the unit's Airbnb calendar was cancelled.
+    Only stays that came from Airbnb (they have a confirmation code) and
+    haven't checked out yet are considered — past reservations can drop off
+    Airbnb's feed on their own, and a direct stay has no code. A feed with no
+    events at all is treated as a bad download, never as "everything was
+    cancelled". A booking that shows up again is restored."""
+    codes = {(s.get("confirmation_code") or "").strip() for s in feed_stays} - {""}
+    for code in codes:
+        row = conn.execute("SELECT id, guest_name FROM stays WHERE confirmation_code = ? "
+                           "AND COALESCE(cancelled_at, '') != ''", (code,)).fetchone()
+        if row:
+            conn.execute("UPDATE stays SET cancelled_at = '' WHERE id = ?", (row["id"],))
+            summary["restored"] += 1
+            audit("stay_restored", unit["name"], row["guest_name"], f"stay {row['id']} {code}")
+    if "BEGIN:VEVENT" not in (raw_feed or ""):
+        return
+    today = date.today().isoformat()
+    rows = conn.execute(
+        "SELECT confirmation_code FROM stays WHERE unit_id = ? AND confirmation_code != '' "
+        "AND substr(checkout_date, 1, 10) >= ? AND COALESCE(cancelled_at, '') = ''",
+        (unit["id"], today)).fetchall()
+    for r in rows:
+        if r["confirmation_code"] not in codes:
+            _mark_cancelled(conn, r["confirmation_code"], summary,
+                            f"no longer on {unit['name']}'s Airbnb calendar")
+
+
 def sync_calendars() -> dict:
     """Pull bookings from (1) each unit's Airbnb iCal feed (dates + confirmation
     codes; Airbnb omits guest names) and (2) the enriched 'Hosting Schedules'
     feed if configured (guest names, party size), merged by confirmation code."""
     from datetime import timedelta
     cutoff = (date.today() - timedelta(days=SYNC_LOOKBACK_DAYS)).isoformat()
-    summary = {"added": 0, "updated": 0, "unchanged": 0, "errors": []}
+    summary = {"added": 0, "updated": 0, "unchanged": 0, "cancelled": 0, "restored": 0,
+               "errors": []}
     conn = db.connect()
     try:
         units = conn.execute("SELECT * FROM units").fetchall()
@@ -234,7 +276,8 @@ def sync_calendars() -> dict:
             if not url:
                 continue
             try:
-                stays = parsers.parse_ics(_fetch(url))
+                raw = _fetch(url)
+                stays = parsers.parse_ics(raw)
             except Exception as e:
                 summary["errors"].append(f"{unit['name']} feed: {e}")
                 continue
@@ -244,6 +287,7 @@ def sync_calendars() -> dict:
                 if not s["guest_name"] or s["guest_name"].lower().startswith("reserved"):
                     s["guest_name"] = UNKNOWN_GUEST
                 summary[_upsert_stay(conn, unit["id"], s)] += 1
+            _reconcile_cancellations(conn, unit, raw, stays, summary)
 
         hosting_url = db.get_setting(conn, "hosting_ics_url", "").strip()
         if hosting_url:
@@ -258,6 +302,10 @@ def sync_calendars() -> dict:
                 entries = []
                 summary["errors"].append(f"Hosting Schedules feed: {e}")
             for s in entries:
+                if s.get("cancelled"):
+                    _mark_cancelled(conn, s.get("confirmation_code", ""), summary,
+                                    "Hosting Schedules calendar says cancelled")
+                    continue
                 if s["checkin_date"] < cutoff:
                     continue
                 listing = (s.get("listing") or "").lower()
@@ -366,7 +414,8 @@ def prior_stays(conn, stay) -> list:
     rows = conn.execute(
         "SELECT s.id, s.guest_name, s.phone_last4, s.checkin_date, u.name AS unit_name "
         "FROM stays s JOIN units u ON u.id = s.unit_id "
-        "WHERE s.id != ? AND s.checkout_date <= ? ORDER BY s.checkin_date DESC",
+        "WHERE s.id != ? AND s.checkout_date <= ? AND COALESCE(s.cancelled_at, '') = '' "
+        "ORDER BY s.checkin_date DESC",
         (stay["id"], stay["checkin_date"])).fetchall()
     found = []
     for r in rows:
@@ -537,7 +586,7 @@ def _build_arrivals(conn, today: str, force: bool, summary: dict) -> None:
     last = (date.fromisoformat(today) + timedelta(days=welcome_lead_days(conn))).isoformat()
     stays = conn.execute(
         "SELECT * FROM stays WHERE checkin_date >= ? AND checkin_date <= ? AND status != 'sent' "
-        "ORDER BY checkin_date", (today, last)).fetchall()
+        "AND COALESCE(cancelled_at, '') = '' ORDER BY checkin_date", (today, last)).fetchall()
     for stay in stays:
         if _skip_existing(conn, stay["id"], today, force):
             summary["skipped"] += 1
@@ -601,8 +650,8 @@ def _build_midstays(conn, today_date: date, force: bool, summary: dict) -> None:
     yesterday = (today_date - timedelta(days=1)).isoformat()
     template = db.get_setting(conn, "midstay_template", db.DEFAULT_MIDSTAY_TEMPLATE)
     signature = db.get_setting(conn, "host_signature", "— Your hosts")
-    stays = conn.execute("SELECT * FROM stays WHERE checkin_date = ? AND checkout_date > ?",
-                         (yesterday, today)).fetchall()
+    stays = conn.execute("SELECT * FROM stays WHERE checkin_date = ? AND checkout_date > ? "
+                         "AND COALESCE(cancelled_at, '') = ''", (yesterday, today)).fetchall()
     for stay in stays:
         if _skip_existing(conn, stay["id"], today, force):
             summary["skipped"] += 1

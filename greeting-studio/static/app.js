@@ -291,7 +291,7 @@ async function runQueue(btn) {
   busy(btn, true);
   try {
     const r = await api("/api/queue/run?force=true", { method: "POST" });
-    const sync = r.sync ? ` (calendar sync: +${r.sync.added} new, ${r.sync.updated} updated)` : "";
+    const sync = r.sync ? ` (calendar sync: +${r.sync.added} new, ${r.sync.updated} updated${r.sync.cancelled ? `, ${r.sync.cancelled} cancelled` : ""})` : "";
     toast(`Queue rebuilt: ${r.queued} drafted, ${r.needs_setup} need setup${sync} ✓`);
     if (r.errors && r.errors.length) setTimeout(() => toast(r.errors[0], true), 3600);
     renderDashboard();
@@ -563,7 +563,7 @@ async function renderStays() {
   const futureCutoff = new Date();
   futureCutoff.setDate(futureCutoff.getDate() + 14);
   const stays = showAllStays ? allStays
-    : allStays.filter(s =>
+    : allStays.filter(s => !s.cancelled &&
         (!s.checkout_date || new Date(s.checkout_date) >= pastCutoff) &&
         (!s.checkin_date || new Date(s.checkin_date) <= futureCutoff));
   const hiddenCount = allStays.length - stays.length;
@@ -572,7 +572,7 @@ async function renderStays() {
   if (hiddenCount > 0 || showAllStays) {
     html += `<p class="muted small">${showAllStays
       ? `Showing all ${allStays.length} stays. <a href="#" onclick="showAllStays=false;renderStays();return false;">Hide stays more than 2 weeks away</a>`
-      : `Hiding ${hiddenCount} stay(s) more than 2 weeks in the past or future. <a href="#" onclick="showAllStays=true;renderStays();return false;">Show all</a>`
+      : `Hiding ${hiddenCount} stay(s) that are cancelled or more than 2 weeks in the past or future. <a href="#" onclick="showAllStays=true;renderStays();return false;">Show all</a>`
     }</p>`;
   }
   html += stays.length ? `<div class="card"><table><thead><tr>
@@ -580,7 +580,7 @@ async function renderStays() {
     stays.map(s => `<tr>
       <td>${esc(s.checkin_date)} ${s.greeting_due ? '<span class="badge due">due</span>' : ""}</td>
       <td>${esc(s.checkout_date)}</td><td>${esc(s.guest_name)}</td><td>${esc(s.unit_name)}</td>
-      <td>${STATUS_BADGE(s.status)}</td>
+      <td>${s.cancelled ? '<span class="badge due">cancelled</span>' : STATUS_BADGE(s.status)}</td>
       <td><button class="ghost" onclick="openStay(${s.id})">Open →</button>
           <button class="ghost" onclick="deleteStay(${s.id})">🗑</button></td></tr>`).join("") +
     `</tbody></table></div>`
@@ -657,6 +657,9 @@ async function openStay(stayId) {
 
   main.innerHTML = `
   <button class="ghost" onclick="renderStays()">← All stays</button>
+  ${s.cancelled ? `<div class="card" style="border-left:3px solid var(--red)"><b>Cancelled booking.</b>
+     It's hidden from the dashboard, the morning queue and Reviews due.
+     <button class="secondary small" onclick="setStayCancelled(${s.id}, false, this)">Restore</button></div>` : ""}
   <h2>${esc(s.guest_name)} · ${esc(s.unit_name)} ${STATUS_BADGE(s.status)} ${s.greeting_due ? '<span class="badge due">Greeting due</span>' : ""}${RETURNING_BADGE(s)}</h2>
   <p class="muted small">${esc(s.checkin_date)} → ${esc(s.checkout_date)}${s.confirmation_code ? " · " + esc(s.confirmation_code) : ""}</p>
 
@@ -675,7 +678,8 @@ async function openStay(stayId) {
     <textarea id="stay-booking-msg">${esc(s.booking_message || "")}</textarea>
     <h3>Guest messages during the stay <span class="muted small">(paste here — used for the review generator)</span></h3>
     <textarea id="stay-guest-msgs">${esc(s.guest_messages || "")}</textarea>
-    <div style="margin-top:8px"><button class="secondary" onclick="saveStayMsgs(${s.id}, this)">Save messages</button></div>
+    <div style="margin-top:8px"><button class="secondary" onclick="saveStayMsgs(${s.id}, this)">Save messages</button>
+      ${s.cancelled ? "" : `<button class="ghost" onclick="setStayCancelled(${s.id}, true, this)" title="Hide this booking everywhere: dashboard, morning queue, reviews">Mark as cancelled</button>`}</div>
   </div>
 
   <div class="card">
@@ -774,6 +778,16 @@ async function markSent(stayId, btn) {
     await api(`/api/stays/${stayId}/mark-sent`, { method: "POST", body: { content: $("#draft-text").value } });
     toast("Logged as sent ✓"); openStay(stayId);
   } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
+}
+
+async function setStayCancelled(stayId, cancelled, btn) {
+  if (cancelled && !confirm("Mark this booking as cancelled? It will be hidden from the dashboard, the morning queue and Reviews due. You can restore it later.")) return;
+  busy(btn, true);
+  try {
+    await api(`/api/stays/${stayId}/cancelled`, { method: "POST", body: { cancelled } });
+    toast(cancelled ? "Marked as cancelled" : "Restored ✓");
+    openStay(stayId);
+  } catch (e) { toast(e.message, true); busy(btn, false); }
 }
 
 async function saveStayMsgs(stayId, btn) {
@@ -966,7 +980,7 @@ async function renderHealth() {
 
   const sum = h.calendar.summary;
   html += `<div class="card"><h3>Calendar sync</h3>
-    <p>Last sync: ${fmtTime(h.calendar.last_sync)}${sum ? ` — ${sum.added} added, ${sum.updated} updated, ${sum.unchanged} unchanged` : ""}.
+    <p>Last sync: ${fmtTime(h.calendar.last_sync)}${sum ? ` — ${sum.added} added, ${sum.updated} updated, ${sum.unchanged} unchanged${sum.cancelled ? `, <b>${sum.cancelled} cancelled</b> (hidden)` : ""}${sum.restored ? `, ${sum.restored} restored` : ""}` : ""}.
       <button class="secondary small" onclick="healthSync(this)">↻ Sync now</button></p>
     <p>${ok(h.calendar.hosting_feed_set, "Guest-name calendar (Hosting Schedules) connected", "Guest-name calendar not set — names will often be missing (Settings)")}</p>
     ${sum && sum.errors && sum.errors.length

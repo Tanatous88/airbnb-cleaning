@@ -296,8 +296,9 @@ def parse_hosting_ics(text: str) -> list:
         if not (checkin and checkout):
             continue
         status = _desc_field(desc, "Status")
-        if status and re.search(r"trip requested|cancel", status, re.IGNORECASE):
-            continue  # not an accepted booking
+        cancelled = bool(status and re.search(r"cancel", status, re.IGNORECASE))
+        if status and not cancelled and re.search(r"trip requested", status, re.IGNORECASE):
+            continue  # not an accepted booking (yet)
         guest = _desc_field(desc, "Guest")
         if not guest and "—" in summary:
             guest = summary.split("—", 1)[1].strip()
@@ -312,5 +313,6 @@ def parse_hosting_ics(text: str) -> list:
             "party": _desc_field(desc, "Party"),
             "listing": _desc_field(desc, "Listing") or summary.split("—", 1)[0].strip(),
             "status": status,
+            "cancelled": cancelled,
         })
     return entries
