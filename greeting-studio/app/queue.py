@@ -232,32 +232,51 @@ def _mark_cancelled(conn, code: str, summary: dict, why: str) -> None:
     audit("stay_cancelled", "", row["guest_name"], f"stay {row['id']} {code}: {why}")
 
 
-def _reconcile_cancellations(conn, unit, raw_feed: str, feed_stays: list, summary: dict) -> None:
-    """A booking that vanished from the unit's Airbnb calendar was cancelled.
+def _reconcile_cancellations(conn, feeds: dict, summary: dict) -> None:
+    """A booking that is on none of the units' Airbnb calendars was cancelled.
+
+    Checked across ALL feeds at once: a stay filed under one unit whose
+    booking shows on another unit's calendar is not cancelled (that's a
+    mix-up worth reporting, and judging unit by unit made such stays flip
+    between cancelled and restored on every sync).
     Only stays that came from Airbnb (they have a confirmation code) and
     haven't checked out yet are considered — past reservations can drop off
-    Airbnb's feed on their own, and a direct stay has no code. A feed with no
-    events at all is treated as a bad download, never as "everything was
-    cancelled". A booking that shows up again is restored."""
-    codes = {(s.get("confirmation_code") or "").strip() for s in feed_stays} - {""}
-    for code in codes:
+    Airbnb's feed on their own, and a direct stay has no code. A unit whose
+    feed has no events at all is treated as a bad download: its stays are
+    never cancelled. A booking that shows up again is restored."""
+    where = {}  # confirmation code -> unit name whose calendar lists it
+    for unit, raw, stays in feeds.values():
+        for s in stays:
+            code = (s.get("confirmation_code") or "").strip()
+            if code:
+                where[code] = unit["name"]
+    for code, unit_name in where.items():
         row = conn.execute("SELECT id, guest_name FROM stays WHERE confirmation_code = ? "
                            "AND COALESCE(cancelled_at, '') != ''", (code,)).fetchone()
         if row:
             conn.execute("UPDATE stays SET cancelled_at = '' WHERE id = ?", (row["id"],))
             summary["restored"] += 1
-            audit("stay_restored", unit["name"], row["guest_name"], f"stay {row['id']} {code}")
-    if "BEGIN:VEVENT" not in (raw_feed or ""):
+            audit("stay_restored", unit_name, row["guest_name"], f"stay {row['id']} {code}")
+    trusted = [uid for uid, (unit, raw, stays) in feeds.items() if "BEGIN:VEVENT" in (raw or "")]
+    if not trusted:
         return
     today = date.today().isoformat()
+    marks = ",".join("?" * len(trusted))
     rows = conn.execute(
-        "SELECT confirmation_code FROM stays WHERE unit_id = ? AND confirmation_code != '' "
-        "AND substr(checkout_date, 1, 10) >= ? AND COALESCE(cancelled_at, '') = ''",
-        (unit["id"], today)).fetchall()
+        "SELECT s.id, s.guest_name, s.checkin_date, s.confirmation_code, u.name AS unit_name "
+        "FROM stays s JOIN units u ON u.id = s.unit_id "
+        f"WHERE s.unit_id IN ({marks}) AND s.confirmation_code != '' "
+        "AND substr(s.checkout_date, 1, 10) >= ? AND COALESCE(s.cancelled_at, '') = ''",
+        (*trusted, today)).fetchall()
     for r in rows:
-        if r["confirmation_code"] not in codes:
-            _mark_cancelled(conn, r["confirmation_code"], summary,
-                            f"no longer on {unit['name']}'s Airbnb calendar")
+        code = r["confirmation_code"]
+        if code not in where:
+            _mark_cancelled(conn, code, summary, "no longer on any unit's Airbnb calendar")
+        elif where[code] != r["unit_name"]:
+            summary["errors"].append(
+                f"{r['guest_name']} ({r['checkin_date']}, {code}) is filed under {r['unit_name']} "
+                f"but is on {where[code]}'s Airbnb calendar — check that unit's calendar feed "
+                f"URL, or fix the stay's unit.")
 
 
 def sync_calendars() -> dict:
@@ -268,6 +287,7 @@ def sync_calendars() -> dict:
     cutoff = (date.today() - timedelta(days=SYNC_LOOKBACK_DAYS)).isoformat()
     summary = {"added": 0, "updated": 0, "unchanged": 0, "cancelled": 0, "restored": 0,
                "errors": []}
+    feeds = {}  # unit_id -> (unit, raw feed text, parsed stays), for feeds that downloaded
     conn = db.connect()
     try:
         units = conn.execute("SELECT * FROM units").fetchall()
@@ -287,7 +307,8 @@ def sync_calendars() -> dict:
                 if not s["guest_name"] or s["guest_name"].lower().startswith("reserved"):
                     s["guest_name"] = UNKNOWN_GUEST
                 summary[_upsert_stay(conn, unit["id"], s)] += 1
-            _reconcile_cancellations(conn, unit, raw, stays, summary)
+            feeds[unit["id"]] = (unit, raw, stays)
+        _reconcile_cancellations(conn, feeds, summary)
 
         hosting_url = db.get_setting(conn, "hosting_ics_url", "").strip()
         if hosting_url:

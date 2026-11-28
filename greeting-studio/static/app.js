@@ -969,9 +969,14 @@ async function renderHealth() {
   if (changes === null) {
     html += `<p class="muted small">Couldn't check for uncommitted code changes (git not available).</p>`;
   } else if (changes.length) {
-    html += `<p class="health-bad">⚠ ${changes.length} file(s) in the app folder were changed but never committed —
-      possibly another Claude session editing here. A <code>git pull</code> will refuse to run until they're committed or discarded.</p>
-      <pre class="mono small">${changes.map(esc).join("\n")}</pre>`;
+    const edited = changes.filter(c => !c.startsWith("??"));
+    html += edited.length
+      ? `<p class="health-bad">⚠ ${edited.length} file(s) in the app folder were edited but never committed —
+          possibly another Claude session editing here. A <code>git pull</code> that touches them will refuse to run
+          until they're committed or discarded.</p>`
+      : `<p class="muted small">${changes.length} new file(s) in the app folder that aren't part of the app
+          (e.g. backups or notes another session left). Harmless — <code>git pull</code> still works.</p>`;
+    html += `<pre class="mono small">${changes.map(esc).join("\n")}</pre>`;
   } else {
     html += `<p>${ok(true, "No uncommitted code changes")}</p>`;
   }
@@ -988,7 +993,7 @@ async function renderHealth() {
       : `<p>${ok(true, "No sync errors")}</p>`}
     <p class="muted small">Morning queue last ran ${fmtTime(h.queue.last_run)} · reviews last auto-drafted ${fmtTime(h.reviews.last_auto_run)}${
       h.summary_email && h.summary_email.enabled ? ` · summary email last sent ${fmtTime(h.summary_email.last_sent)}` : ""}</p>
-    ${h.summary_email && h.summary_email.last_error ? `<p class="health-bad">Summary email failed: ${esc(h.summary_email.last_error)}</p>` : ""}
+    ${h.summary_email && h.summary_email.enabled && h.summary_email.last_error ? `<p class="health-bad">Summary email failed: ${esc(h.summary_email.last_error)}</p>` : ""}
     ${h.home_assistant && h.home_assistant.enabled ? `<p class="muted small">Home Assistant alert last sent ${fmtTime(h.home_assistant.last_sent)}</p>` : ""}
     ${h.home_assistant && h.home_assistant.last_error ? `<p class="health-bad">Home Assistant alert failed: ${esc(h.home_assistant.last_error)}</p>` : ""}</div>`;
 
