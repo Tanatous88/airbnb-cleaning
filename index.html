@@ -184,7 +184,7 @@ function dirtyCard(e, todayISO) {
   if (!e.scheduledBy) h += '<span class="avail">Available to clean: any day</span>';
   h += '</div></div></div>';
   if (e.scheduledBy) {
-    h += '<div class="status wait"><span>&#128197;</span> ' + esc(e.scheduledBy) + ' signed up for ' + pretty(e.scheduledOn) + '</div>';
+    h += '<div class="status wait"><span>&#128197;</span> ' + esc(e.scheduledBy) + (e.scheduledOn ? ' signed up for ' + pretty(e.scheduledOn) : '&#39;s got it') + '</div>';
   } else {
     h += '<a class="signup-btn" href="' + signupUrl(e.unit, todayISO) + '" target="_blank" rel="noopener">Clean it &middot; ' + esc(e.unit) + '</a>';
   }
