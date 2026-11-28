@@ -895,8 +895,9 @@ def auto_draft_reviews() -> dict:
             return summary
         today = date.today()
         rows = conn.execute(
-            "SELECT * FROM stays s WHERE s.checkout_date >= ? AND s.checkout_date < ? "
-            "AND s.review_posted_at = '' "
+            "SELECT * FROM stays s WHERE substr(s.checkout_date, 1, 10) >= ? "
+            "AND substr(s.checkout_date, 1, 10) < ? "
+            "AND COALESCE(s.review_posted_at, '') = '' "
             "AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.stay_id = s.id) "
             "ORDER BY s.checkout_date LIMIT ?",
             ((today - timedelta(days=3)).isoformat(), today.isoformat(),
@@ -924,12 +925,13 @@ def reviews_due(conn, today: date) -> list:
         "SELECT s.*, u.name AS unit_name, "
         "(SELECT COUNT(*) FROM reviews r WHERE r.stay_id = s.id) AS draft_count "
         "FROM stays s JOIN units u ON u.id = s.unit_id "
-        "WHERE s.checkout_date >= ? AND s.checkout_date <= ? AND s.review_posted_at = '' "
+        "WHERE substr(s.checkout_date, 1, 10) >= ? AND substr(s.checkout_date, 1, 10) <= ? "
+        "AND COALESCE(s.review_posted_at, '') = '' "
         "ORDER BY s.checkout_date",
         ((today - timedelta(days=REVIEW_WINDOW_DAYS)).isoformat(), today.isoformat())).fetchall()
     out = []
     for r in rows:
-        days_left = REVIEW_WINDOW_DAYS - (today - date.fromisoformat(r["checkout_date"])).days
+        days_left = REVIEW_WINDOW_DAYS - (today - date.fromisoformat(r["checkout_date"][:10])).days
         out.append({"stay_id": r["id"], "guest_name": r["guest_name"],
                     "unit_name": r["unit_name"], "checkout_date": r["checkout_date"],
                     "days_left": days_left, "has_drafts": r["draft_count"] > 0})
