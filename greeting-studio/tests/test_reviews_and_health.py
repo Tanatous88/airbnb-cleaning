@@ -108,3 +108,14 @@ def test_health_merge_endpoint(conn, client):
     after = client.get("/api/health").json()
     assert after["duplicates"] == {"stays": 0, "queue": 0}
     assert after["safeguards"] == {"stays_unique": True, "queue_unique": True}
+
+
+def test_reviews_due_includes_checkout_today_and_odd_rows(conn, client):
+    today_out = add_stay(conn, "The Cosmopolitan", "Linda Hein", -4, 0)
+    odd = add_stay(conn, "The Studio", "Old Row", -5, -1)
+    # rows from an older database: NULL instead of '', and a date with a time on it
+    conn.execute("UPDATE stays SET review_posted_at = NULL, checkout_date = checkout_date || 'T00:00:00' "
+                 "WHERE id = ?", (odd,))
+    conn.commit()
+    due = {d["guest_name"]: d["days_left"] for d in client.get("/api/dashboard").json()["reviews_due"]}
+    assert due == {"Linda Hein": 14, "Old Row": 13}
