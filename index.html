@@ -119,7 +119,7 @@ var MONTHS_FULL = ['January','February','March','April','May','June','July','Aug
 var DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 var UNIT_LABELS = { 'Fun Music': 'The Studio', 'Garage Studio': 'The Garage', 'Midnight Nook': 'The Nook', 'Cosmo': 'The Cosmo', 'Mini Cows': 'The Bunkhouse', 'The Cottage': 'The Cottage' };
 function unitLabel(n) { return UNIT_LABELS[n] || n; }
-var UNIT_VARS = { 'Fun Music': '--u-fun', 'Garage Studio': '--u-garage', 'Midnight Nook': '--u-nook', 'Cosmo': '--u-cosmo', 'Mini Cows': '--u-cows', 'The Cottage': '--u-cottage' };
+var UNIT_VARS = { 'The Studio': '--u-fun', 'The Garage': '--u-garage', 'The Nook': '--u-nook', 'The Cosmo': '--u-cosmo', 'The Bunkhouse': '--u-cows', 'The Cottage': '--u-cottage' };
 
 function signupUrl(unit, dateISO) { return FORM_BASE + '?usp=pp_url&' + UNIT_ENTRY + '=' + encodeURIComponent(unit) + '&' + DATE_ENTRY + '=' + dateISO; }
 function doneUrl(e) { return DONE_URL.indexOf('https://') === 0 ? DONE_URL + '?u=' + encodeURIComponent(e.unit) + '&d=' + e.dateISO + '&n=' + encodeURIComponent(e.cleaner || '') : ''; }
@@ -128,7 +128,7 @@ function doneBtn(e) {
   var u = doneUrl(e);
   return u ? '<a class="done-btn" href="' + u + '" target="_blank" rel="noopener">&#10003; Mark done &middot; ' + esc(unitLabel(e.unit)) + '</a>' : '';
 }
-function unitVar(n) { return 'var(' + (UNIT_VARS[n] || '--faint') + ')'; }
+function unitVar(n) { return 'var(' + (UNIT_VARS[unitLabel(n)] || '--faint') + ')'; }
 function utc(iso) { return Date.UTC(parseInt(iso.substring(0,4),10), parseInt(iso.substring(5,7),10)-1, parseInt(iso.substring(8,10),10)); }
 function addDays(iso, n) { var t = new Date(utc(iso) + n*86400000); return t.getUTCFullYear() + '-' + ('0'+(t.getUTCMonth()+1)).slice(-2) + '-' + ('0'+t.getUTCDate()).slice(-2); }
 function dayNum(iso) { return parseInt(iso.substring(8,10),10); }
