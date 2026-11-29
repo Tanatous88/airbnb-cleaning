@@ -117,6 +117,8 @@ var DONE_URL = 'https://script.google.com/macros/s/AKfycbyEdAWFJSwaIyzsfxIuwX4A1
 var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var MONTHS_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 var DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var UNIT_LABELS = { 'Fun Music': 'The Studio', 'Garage Studio': 'The Garage', 'Midnight Nook': 'The Nook', 'Cosmo': 'The Cosmo', 'Mini Cows': 'The Bunkhouse', 'The Cottage': 'The Cottage' };
+function unitLabel(n) { return UNIT_LABELS[n] || n; }
 var UNIT_VARS = { 'Fun Music': '--u-fun', 'Garage Studio': '--u-garage', 'Midnight Nook': '--u-nook', 'Cosmo': '--u-cosmo', 'Mini Cows': '--u-cows', 'The Cottage': '--u-cottage' };
 
 function signupUrl(unit, dateISO) { return FORM_BASE + '?usp=pp_url&' + UNIT_ENTRY + '=' + encodeURIComponent(unit) + '&' + DATE_ENTRY + '=' + dateISO; }
@@ -124,7 +126,7 @@ function doneUrl(e) { return DONE_URL.indexOf('https://') === 0 ? DONE_URL + '?u
 function doneBtn(e) {
   if (!e.cleaner || e.confirmed || (e.cleanFrom && e.cleanFrom > window.CLEANING_DATA.todayISO)) return '';
   var u = doneUrl(e);
-  return u ? '<a class="done-btn" href="' + u + '" target="_blank" rel="noopener">&#10003; Mark done &middot; ' + esc(e.unit) + '</a>' : '';
+  return u ? '<a class="done-btn" href="' + u + '" target="_blank" rel="noopener">&#10003; Mark done &middot; ' + esc(unitLabel(e.unit)) + '</a>' : '';
 }
 function unitVar(n) { return 'var(' + (UNIT_VARS[n] || '--faint') + ')'; }
 function utc(iso) { return Date.UTC(parseInt(iso.substring(0,4),10), parseInt(iso.substring(5,7),10)-1, parseInt(iso.substring(8,10),10)); }
@@ -145,12 +147,12 @@ function metaBits(e) {
 
 function todayCard(e) {
   var h = '<div class="card" style="--uc:' + unitVar(e.unit) + '"><div class="card-top">' + dateBadge(e) + '<div class="card-info">';
-  h += '<div class="unit-row"><span class="unit-name">' + esc(e.unit) + '</span>';
+  h += '<div class="unit-row"><span class="unit-name">' + esc(unitLabel(e.unit)) + '</span>';
   if (!e.cleaner) h += '<span class="badge urgent">No cleaner</span>';
   if (e.repeat) h += '<span class="badge repeat">&#11088; Repeat guest</span>';
   h += '</div><div class="guest">Next guest: <b>' + esc(e.guest) + '</b> &middot; checks in today</div>' + metaBits(e) + '</div></div>';
   if (!e.cleaner) {
-    h += '<a class="signup-btn urgent-btn" href="' + signupUrl(e.unit, e.dateISO) + '" target="_blank" rel="noopener">Claim today&#39;s clean &middot; ' + esc(e.unit) + '</a>';
+    h += '<a class="signup-btn urgent-btn" href="' + signupUrl(e.unit, e.dateISO) + '" target="_blank" rel="noopener">Claim today&#39;s clean &middot; ' + esc(unitLabel(e.unit)) + '</a>';
   } else if (e.confirmed) {
     h += '<div class="status ok"><span>&#9989;</span> Cleaned by ' + esc(e.cleaner) + ' <span class="when">confirmed</span></div>';
   } else {
@@ -162,19 +164,19 @@ function todayCard(e) {
 
 function openCard(e, urgent) {
   var h = '<div class="card" style="--uc:' + unitVar(e.unit) + '"><div class="card-top">' + dateBadge(e) + '<div class="card-info">';
-  h += '<div class="unit-row"><span class="unit-name">' + esc(e.unit) + '</span>';
+  h += '<div class="unit-row"><span class="unit-name">' + esc(unitLabel(e.unit)) + '</span>';
   if (urgent) h += '<span class="badge urgent">48 hrs</span>';
   if (e.repeat) h += '<span class="badge repeat">&#11088; Repeat guest</span>';
   h += '</div><div class="guest"><b>' + esc(e.guest) + '</b> checks in';
   if (e.stayRange) h += ' &middot; ' + esc(e.stayRange) + (e.nights ? ' &middot; ' + e.nights + ' night' + (e.nights === 1 ? '' : 's') : '');
   h += '</div>' + metaBits(e) + '</div></div>';
-  h += '<a class="signup-btn' + (urgent ? ' urgent-btn' : '') + '" href="' + signupUrl(e.unit, e.dateISO) + '" target="_blank" rel="noopener">Sign up &middot; ' + esc(e.unit) + '</a></div>';
+  h += '<a class="signup-btn' + (urgent ? ' urgent-btn' : '') + '" href="' + signupUrl(e.unit, e.dateISO) + '" target="_blank" rel="noopener">Sign up &middot; ' + esc(unitLabel(e.unit)) + '</a></div>';
   return h;
 }
 
 function dirtyCard(e, todayISO) {
   var h = '<div class="card' + (e.scheduledBy ? ' done' : '') + '" style="--uc:' + unitVar(e.unit) + '"><div class="card-top">' + dateBadge(e) + '<div class="card-info">';
-  h += '<div class="unit-row"><span class="unit-name">' + esc(e.unit) + '</span>';
+  h += '<div class="unit-row"><span class="unit-name">' + esc(unitLabel(e.unit)) + '</span>';
   h += '<span class="badge ' + (e.scheduledBy ? 'repeat' : 'dirty') + '">' + (e.scheduledBy ? 'Clean booked' : 'Needs clean') + '</span>';
   h += '</div><div class="guest">Guest checked out <b>' + pretty(e.dateISO) + '</b>';
   if (e.days > 0) h += ' &middot; vacant ' + e.days + ' day' + (e.days === 1 ? '' : 's');
@@ -186,14 +188,14 @@ function dirtyCard(e, todayISO) {
   if (e.scheduledBy) {
     h += '<div class="status wait"><span>&#128197;</span> ' + esc(e.scheduledBy) + (e.scheduledOn ? ' signed up for ' + pretty(e.scheduledOn) : '&#39;s got it') + '</div>';
   } else {
-    h += '<a class="signup-btn" href="' + signupUrl(e.unit, todayISO) + '" target="_blank" rel="noopener">Clean it &middot; ' + esc(e.unit) + '</a>';
+    h += '<a class="signup-btn" href="' + signupUrl(e.unit, todayISO) + '" target="_blank" rel="noopener">Clean it &middot; ' + esc(unitLabel(e.unit)) + '</a>';
   }
   return h + '</div>';
 }
 
 function assignedCard(e) {
   var h = '<div class="card done" style="--uc:' + unitVar(e.unit) + '"><div class="card-top">' + dateBadge(e) + '<div class="card-info">';
-  h += '<div class="unit-row"><span class="unit-name">' + esc(e.unit) + '</span>';
+  h += '<div class="unit-row"><span class="unit-name">' + esc(unitLabel(e.unit)) + '</span>';
   if (e.repeat) h += '<span class="badge repeat">&#11088; Repeat guest</span>';
   h += '</div><div class="guest"><b>' + esc(e.guest) + '</b> checks in';
   if (e.stayRange) h += ' &middot; ' + esc(e.stayRange) + (e.nights ? ' &middot; ' + e.nights + ' night' + (e.nights === 1 ? '' : 's') : '');
@@ -245,7 +247,7 @@ function render() {
   else {
     var first = openAll[0];
     var when = first.dateISO === todayISO ? 'today' : first.dateISO === tomorrowISO ? 'tomorrow' : dayName(first.dateISO) + ' ' + pretty(first.dateISO);
-    sub = 'Next open slot: ' + when + ' &middot; ' + esc(first.unit);
+    sub = 'Next open slot: ' + when + ' &middot; ' + esc(unitLabel(first.unit));
   }
   document.getElementById('subtitle').innerHTML = sub;
 
