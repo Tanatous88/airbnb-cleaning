@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Missing Supplies</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  --ground: #FAF7F5; --card: #FFFFFF; --ink: #241F1D; --muted: #7C716C; --faint: #B5AAA4;
+  --line: #EDE6E2; --chip-bg: #F3EDE9; --accent: #E8484E; --accent-ink: #FFFFFF;
+  --good: #1E7D5F; --good-bg: #E4F3EC; --warn: #A86A12; --warn-bg: #FBF0DC;
+  --urgent: #C22B31; --urgent-bg: #FBE7E7; --shadow: 0 1px 4px rgba(60,40,30,0.08);
+  --u-fun: #E8484E; --u-garage: #00857C; --u-nook: #7B3FA0;
+  --u-cosmo: #D97706; --u-cows: #3B8A3F; --u-cottage: #4F5BB3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #191514; --card: #221D1B; --ink: #F1EAE6; --muted: #A2968F; --faint: #6E635D;
+    --line: #322B28; --chip-bg: #2C2522; --accent: #FF6B70; --accent-ink: #2A1213;
+    --good: #4CC79A; --good-bg: #16302A; --warn: #E5A44A; --warn-bg: #33270F;
+    --urgent: #FF7A7E; --urgent-bg: #3A1A1B; --shadow: 0 1px 5px rgba(0,0,0,0.4);
+    --u-fun: #FF6B70; --u-garage: #2BB3A8; --u-nook: #B579DB;
+    --u-cosmo: #F09B3E; --u-cows: #5FB963; --u-cottage: #8891E0;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Instrument Sans", -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--ground); color: var(--ink); min-height: 100vh; font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 560px; margin: 0 auto; padding: 0 14px 40px; }
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--card); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); }
+.topbar-inner { max-width: 560px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-mark { width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 17px; }
+.brand h1 { font-family: "Bricolage Grotesque", "Instrument Sans", sans-serif; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.brand .sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.back { flex-shrink: 0; font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
+.section-head { display: flex; align-items: baseline; gap: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin: 22px 2px 9px; }
+.section-head .rule { flex: 1; height: 1px; background: var(--line); align-self: center; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 15px; margin-bottom: 10px; box-shadow: var(--shadow); }
+.q { font-family: "Bricolage Grotesque", sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+.q .req { color: var(--accent); }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.grid.three { grid-template-columns: repeat(3, 1fr); }
+.chip { font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--chip-bg); border: 2px solid transparent; border-radius: 11px; padding: 11px 8px; cursor: pointer; text-align: center; min-height: 46px; }
+.chip.unit { border-left: 6px solid var(--uc, var(--faint)); text-align: left; padding-left: 12px; }
+.chip[aria-pressed="true"] { background: var(--good-bg); border-color: var(--good); color: var(--good); }
+.chip.unit[aria-pressed="true"] { background: var(--card); border-color: var(--uc); border-left-width: 6px; color: var(--ink); box-shadow: 0 0 0 2px var(--uc) inset; }
+.chip:focus-visible, textarea:focus-visible, .send:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+textarea { width: 100%; font: inherit; color: var(--ink); background: var(--chip-bg); border: 1.5px solid var(--line); border-radius: 11px; padding: 11px 12px; min-height: 70px; resize: vertical; }
+.send { display: block; width: 100%; margin-top: 4px; padding: 14px; border: 0; border-radius: 12px; font: inherit; font-size: 16px; font-weight: 700; color: #fff; background: var(--accent); cursor: pointer; }
+.send:disabled { opacity: 0.45; cursor: default; }
+.summary { font-size: 13px; color: var(--muted); margin: 10px 2px 0; text-align: center; min-height: 18px; }
+.msg { border-radius: 11px; padding: 12px 14px; font-size: 14px; font-weight: 600; margin-top: 12px; }
+.msg.ok { background: var(--good-bg); color: var(--good); }
+.msg.err { background: var(--urgent-bg); color: var(--urgent); }
+.open-item { border-left: 5px solid var(--uc, var(--faint)); }
+.open-unit { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 15.5px; }
+.open-what { margin-top: 3px; font-size: 14px; }
+.open-meta { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.empty { text-align: center; padding: 18px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">&#129529;</div>
+      <div>
+        <h1>Missing Supplies</h1>
+        <div class="sub">Tell Bruce &amp; Sue what to restock</div>
+      </div>
+    </div>
+    <a class="back" href="./">&larr; Cleaning site</a>
+  </div>
+</div>
+<div class="wrap">
+  <div class="section-head">Report missing supplies<span class="rule"></span></div>
+
+  <div class="card">
+    <div class="q">Which unit is it missing from? <span class="req">*</span></div>
+    <div class="grid" id="units"></div>
+  </div>
+
+  <div class="card">
+    <div class="q">What&rsquo;s missing or running low?</div>
+    <div class="grid" id="items"></div>
+    <div class="q" style="margin-top:14px">Anything else?</div>
+    <textarea id="note" maxlength="500" placeholder="e.g. only 1 roll of toilet paper left, coffee pods for the Keurig"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="q">Your name <span class="req">*</span></div>
+    <div class="grid three" id="names"></div>
+  </div>
+
+  <button class="send" id="send" disabled>Send to Bruce &amp; Sue</button>
+  <div class="summary" id="summary"></div>
+  <div id="result" role="status" aria-live="polite"></div>
+
+  <div class="section-head">Still needed<span class="rule"></span></div>
+  <div id="open"><div class="empty">Loading&hellip;</div></div>
+</div>
+
+<script>
+var DONE_URL = 'https://script.google.com/macros/s/AKfycbyEdAWFJSwaIyzsfxIuwX4A19KaicPDNWkG2xo066-1zXQrsG2CQSjQtAmxucHD40pF/exec';
+var UNIT_VARS = { 'The Bunkhouse': '--u-cows', 'The Garage': '--u-garage', 'The Studio': '--u-fun', 'The Cosmo': '--u-cosmo', 'The Nook': '--u-nook', 'The Cottage': '--u-cottage' };
+// Used until the live lists load (and if they can't).
+var UNITS = ['The Bunkhouse', 'The Garage', 'The Studio', 'The Cosmo', 'The Nook', 'The Cottage'];
+var ITEMS = ['Shampoo', 'Hand soap', 'Toilet paper', 'Paper towels', 'Coffee pods', 'Creamer', 'Plastic cups', 'Plastic utensils', 'Slippers', 'Snacks'];
+var NAMES = ['Tabitha', 'Michael', 'Abby', 'Kyena', 'Sue', 'Jake'];
+var state = { unit: '', name: '', items: [], busy: false };
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function uvar(u) { return 'var(' + (UNIT_VARS[u] || '--faint') + ')'; }
+function store(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } }
+
+function jsonp(params, done) {
+  var name = '__sup' + Date.now() + Math.floor(Math.random() * 1000), tag = document.createElement('script'), finished = false;
+  var timer = setTimeout(function () { finish(null); }, 20000);
+  function finish(d) { if (finished) return; finished = true; clearTimeout(timer); try { delete window[name]; } catch (e) { window[name] = undefined; } if (tag.parentNode) tag.parentNode.removeChild(tag); done(d); }
+  window[name] = finish;
+  tag.onerror = function () { finish(null); };
+  var q = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
+  tag.src = DONE_URL + '?' + q + '&callback=' + name + '&t=' + Date.now();
+  document.body.appendChild(tag);
+}
+
+function render() {
+  $('units').innerHTML = UNITS.map(function (u) {
+    return '<button type="button" class="chip unit" style="--uc:' + uvar(u) + '" aria-pressed="' + (state.unit === u) + '" data-unit="' + esc(u) + '">' + esc(u) + '</button>';
+  }).join('');
+  $('items').innerHTML = ITEMS.map(function (i) {
+    return '<button type="button" class="chip" aria-pressed="' + (state.items.indexOf(i) >= 0) + '" data-item="' + esc(i) + '">' + esc(i) + '</button>';
+  }).join('');
+  $('names').innerHTML = NAMES.map(function (n) {
+    return '<button type="button" class="chip" aria-pressed="' + (state.name === n) + '" data-name="' + esc(n) + '">' + esc(n) + '</button>';
+  }).join('');
+  update();
+}
+
+function update() {
+  var note = $('note').value.trim();
+  var ready = state.unit && state.name && (state.items.length || note);
+  $('send').disabled = !ready || state.busy;
+  $('send').textContent = state.busy ? 'Sending…' : 'Send to Bruce & Sue';
+  var bits = [];
+  if (!state.unit) bits.push('pick the unit');
+  if (!state.items.length && !note) bits.push('tap what’s missing');
+  if (!state.name) bits.push('pick your name');
+  $('summary').textContent = bits.length ? 'To send: ' + bits.join(', ') + '.' : state.unit + ': ' + state.items.concat(note ? ['note'] : []).join(', ');
+}
+
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('.chip');
+  if (!b) return;
+  if (b.dataset.unit) state.unit = state.unit === b.dataset.unit ? '' : b.dataset.unit;
+  if (b.dataset.name) { state.name = b.dataset.name; store('sup_name', state.name); }
+  if (b.dataset.item) {
+    var i = state.items.indexOf(b.dataset.item);
+    if (i >= 0) state.items.splice(i, 1); else state.items.push(b.dataset.item);
+  }
+  $('result').innerHTML = '';
+  render();
+});
+$('note').addEventListener('input', update);
+
+$('send').addEventListener('click', function () {
+  if ($('send').disabled) return;
+  state.busy = true; update();
+  var unit = state.unit;
+  jsonp({ supplies: 'report', u: unit, n: state.name, i: state.items.join('|'), note: $('note').value.trim() }, function (d) {
+    state.busy = false;
+    if (d && d.ok) {
+      $('result').innerHTML = '<div class="msg ok">&#10003; Sent. Bruce &amp; Sue got an email that ' + esc(unit) + ' needs ' + esc((d.items || []).join(', ') || 'restocking') + '. Thanks!</div>';
+      state.items = []; state.unit = ''; $('note').value = '';
+      render(); loadOpen();
+    } else {
+      $('result').innerHTML = '<div class="msg err">Didn&rsquo;t send: ' + esc(d && d.error ? d.error : 'no connection. Try again, or text Bruce.') + '</div>';
+      update();
+    }
+  });
+});
+
+function showOpen(list) {
+  if (!list) { $('open').innerHTML = '<div class="empty">Couldn&rsquo;t load the list right now.</div>'; return; }
+  if (!list.length) { $('open').innerHTML = '<div class="empty">Nothing waiting to be restocked.</div>'; return; }
+  $('open').innerHTML = list.map(function (r) {
+    return '<div class="card open-item" style="--uc:' + uvar(r.unit) + '"><div class="open-unit">' + esc(r.unit) + '</div>' +
+      '<div class="open-what">' + esc([r.items, r.note].filter(Boolean).join(' — ')) + '</div>' +
+      '<div class="open-meta">' + esc(r.name) + ' &middot; ' + esc(r.when) + '</div></div>';
+  }).join('');
+}
+
+function loadOpen() {
+  jsonp({ supplies: 'list' }, function (d) {
+    if (d && d.ok) {
+      if (d.units && d.units.length) UNITS = d.units;
+      if (d.items && d.items.length) ITEMS = d.items;
+      if (d.cleaners && d.cleaners.length) NAMES = d.cleaners;
+      render();
+    }
+    showOpen(d && d.ok ? d.open : null);
+  });
+}
+
+(function init() {
+  var m = /[?&]u=([^&]+)/.exec(location.search);
+  if (m) { var u = decodeURIComponent(m[1].replace(/\+/g, ' ')); if (UNITS.indexOf(u) >= 0) state.unit = u; }
+  var n = store('sup_name');
+  if (NAMES.indexOf(n) >= 0) state.name = n;
+  render();
+  loadOpen();
+})();
+</script>
+</body>
+</html>

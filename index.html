@@ -81,6 +81,8 @@ body { font-family: "Instrument Sans", -apple-system, "Segoe UI", Roboto, sans-s
 .stale { margin-top: 14px; background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 13px; font-size: 13px; font-weight: 600; }
 .retry { margin-left: 8px; font: inherit; font-weight: 700; color: var(--warn); background: none; border: 1.5px solid var(--warn); border-radius: 8px; padding: 3px 10px; cursor: pointer; }
 .retry:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.supplies-link { display: block; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1.5px dashed var(--accent); color: var(--ink); text-decoration: none; font-size: 14px; text-align: center; }
+.supplies-link b { color: var(--accent); }
 .updated { text-align: center; font-size: 11.5px; color: var(--faint); margin-top: 22px; }
 </style>
 </head>
@@ -97,7 +99,7 @@ body { font-family: "Instrument Sans", -apple-system, "Segoe UI", Roboto, sans-s
     <div class="open-count" id="opencount"></div>
   </div>
 </div>
-<div class="wrap"><div id="content"></div></div>
+<div class="wrap"><a class="supplies-link" href="supplies.html">&#129531; Something missing in a unit? <b>Report supplies</b> &rarr;</a><div id="content"></div></div>
 <!-- EVENTS_DATA_START -->
 <script>
 window.CLEANING_DATA = {
