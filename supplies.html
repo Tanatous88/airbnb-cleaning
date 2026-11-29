@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Missing Supplies</title>
+<title>Supplies &amp; Damage</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
 <style>
 :root {
@@ -53,6 +53,14 @@ textarea { width: 100%; font: inherit; color: var(--ink); background: var(--chip
 .msg { border-radius: 11px; padding: 12px 14px; font-size: 14px; font-weight: 600; margin-top: 12px; }
 .msg.ok { background: var(--good-bg); color: var(--good); }
 .msg.err { background: var(--urgent-bg); color: var(--urgent); }
+.damage-card { border-color: var(--warn); }
+.photo-btn { display: block; margin-top: 10px; padding: 12px; border: 2px dashed var(--line); border-radius: 11px; text-align: center; color: var(--muted); font-weight: 600; cursor: pointer; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.thumbs div { position: relative; }
+.thumbs img { width: 72px; height: 72px; object-fit: cover; border-radius: 9px; display: block; }
+.thumbs button { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--ink); color: var(--card); font-size: 15px; line-height: 24px; cursor: pointer; }
+.hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.open-damage { margin-top: 3px; font-size: 14px; color: var(--urgent); font-weight: 600; }
 .open-item { border-left: 5px solid var(--uc, var(--faint)); }
 .open-unit { font-family: "Bricolage Grotesque", sans-serif; font-weight: 700; font-size: 15.5px; }
 .open-what { margin-top: 3px; font-size: 14px; }
@@ -66,15 +74,15 @@ textarea { width: 100%; font: inherit; color: var(--ink); background: var(--chip
     <div class="brand">
       <div class="brand-mark">&#129529;</div>
       <div>
-        <h1>Missing Supplies</h1>
-        <div class="sub">Tell Bruce &amp; Sue what to restock</div>
+        <h1>Supplies &amp; Damage</h1>
+        <div class="sub">Tell Bruce &amp; Sue what&rsquo;s missing or broken</div>
       </div>
     </div>
     <a class="back" href="./">&larr; Cleaning site</a>
   </div>
 </div>
 <div class="wrap">
-  <div class="section-head">Report missing supplies<span class="rule"></span></div>
+  <div class="section-head">Report a problem<span class="rule"></span></div>
 
   <div class="card">
     <div class="q">Which unit is it missing from? <span class="req">*</span></div>
@@ -86,6 +94,15 @@ textarea { width: 100%; font: inherit; color: var(--ink); background: var(--chip
     <div class="grid" id="items"></div>
     <div class="q" style="margin-top:14px">Anything else?</div>
     <textarea id="note" maxlength="500" placeholder="e.g. only 1 roll of toilet paper left, coffee pods for the Keurig"></textarea>
+  </div>
+
+  <div class="card damage-card">
+    <div class="q">&#9888;&#65039; See any damage?</div>
+    <textarea id="damage" maxlength="1000" placeholder="What and where, e.g. stain on the couch, cracked lamp in the bedroom, hole in the wall by the door"></textarea>
+    <label class="photo-btn" for="file">&#128247; Add photos of the damage</label>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="hint" id="photoHint"></div>
   </div>
 
   <div class="card">
@@ -108,7 +125,8 @@ var UNIT_VARS = { 'The Bunkhouse': '--u-cows', 'The Garage': '--u-garage', 'The 
 var UNITS = ['The Bunkhouse', 'The Garage', 'The Studio', 'The Cosmo', 'The Nook', 'The Cottage'];
 var ITEMS = ['Shampoo', 'Hand soap', 'Toilet paper', 'Paper towels', 'Coffee pods', 'Creamer', 'Plastic cups', 'Plastic utensils', 'Slippers', 'Snacks'];
 var NAMES = ['Tabitha', 'Michael', 'Abby', 'Kyena', 'Sue', 'Jake'];
-var state = { unit: '', name: '', items: [], busy: false };
+var state = { unit: '', name: '', items: [], photos: [], busy: false };
+var MAX_PHOTOS = 6;
 
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -140,15 +158,15 @@ function render() {
 }
 
 function update() {
-  var note = $('note').value.trim();
-  var ready = state.unit && state.name && (state.items.length || note);
+  var note = $('note').value.trim(), dmg = $('damage').value.trim() || state.photos.length;
+  var ready = state.unit && state.name && (state.items.length || note || dmg);
   $('send').disabled = !ready || state.busy;
-  $('send').textContent = state.busy ? 'Sending…' : 'Send to Bruce & Sue';
+  $('send').textContent = state.busy ? 'Sending\u2026' : 'Send to Bruce & Sue';
   var bits = [];
   if (!state.unit) bits.push('pick the unit');
-  if (!state.items.length && !note) bits.push('tap what’s missing');
+  if (!state.items.length && !note && !dmg) bits.push('tap what\u2019s missing or describe the damage');
   if (!state.name) bits.push('pick your name');
-  $('summary').textContent = bits.length ? 'To send: ' + bits.join(', ') + '.' : state.unit + ': ' + state.items.concat(note ? ['note'] : []).join(', ');
+  $('summary').textContent = bits.length ? 'To send: ' + bits.join(', ') + '.' : state.unit + ': ' + state.items.concat(note ? ['note'] : [], dmg ? ['damage' + (state.photos.length ? ' + ' + state.photos.length + ' photo' + (state.photos.length > 1 ? 's' : '') : '')] : []).join(', ');
 }
 
 document.addEventListener('click', function (ev) {
@@ -164,30 +182,79 @@ document.addEventListener('click', function (ev) {
   render();
 });
 $('note').addEventListener('input', update);
+$('damage').addEventListener('input', update);
+
+// Photos are shrunk on the phone so they upload quickly on mobile data.
+function shrink(file) {
+  return new Promise(function (ok, bad) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var max = 1600, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+      var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); bad(); };
+    img.src = url;
+  });
+}
+function drawThumbs() {
+  $('thumbs').innerHTML = state.photos.map(function (p, i) {
+    return '<div><img src="' + p + '" alt="Damage photo ' + (i + 1) + '"><button type="button" data-ph="' + i + '" aria-label="Remove photo">&times;</button></div>';
+  }).join('');
+  update();
+}
+$('file').addEventListener('change', function () {
+  var files = Array.prototype.slice.call(this.files || []), room = MAX_PHOTOS - state.photos.length;
+  $('photoHint').textContent = files.length > room ? 'Up to ' + MAX_PHOTOS + ' photos; extra ones were skipped.' : '';
+  files.slice(0, Math.max(0, room)).forEach(function (f) {
+    shrink(f).then(function (d) { state.photos.push(d); drawThumbs(); })
+      .catch(function () { $('photoHint').textContent = 'One photo could not be read. Try a screenshot of it.'; });
+  });
+  this.value = '';
+});
+$('thumbs').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button[data-ph]');
+  if (b) { state.photos.splice(+b.dataset.ph, 1); drawThumbs(); }
+});
 
 $('send').addEventListener('click', function () {
   if ($('send').disabled) return;
   state.busy = true; update();
-  var unit = state.unit;
-  jsonp({ supplies: 'report', u: unit, n: state.name, i: state.items.join('|'), note: $('note').value.trim() }, function (d) {
+  var unit = state.unit, id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  var report = { supplies: 'report', id: id, u: unit, n: state.name, i: state.items, note: $('note').value.trim(), damage: $('damage').value.trim(), photos: state.photos };
+  $('result').innerHTML = '<div class="msg ok">Sending' + (state.photos.length ? ' (uploading photos)' : '') + '&hellip;</div>';
+  // The web app can't answer a cross-site POST, so send it, then ask whether it arrived.
+  fetch(DONE_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(report) })
+    .catch(function () { /* still check below */ })
+    .then(function () { check(0); });
+  function check(n) {
+    jsonp({ supplies: 'check', id: id }, function (d) {
+      if (d && d.found) return sent();
+      if (n < 8) return setTimeout(function () { check(n + 1); }, 3000);
+      failed();
+    });
+  }
+  function sent() {
     state.busy = false;
-    if (d && d.ok) {
-      $('result').innerHTML = '<div class="msg ok">&#10003; Sent. Bruce &amp; Sue got an email that ' + esc(unit) + ' needs ' + esc((d.items || []).join(', ') || 'restocking') + '. Thanks!</div>';
-      state.items = []; state.unit = ''; $('note').value = '';
-      render(); loadOpen();
-    } else {
-      $('result').innerHTML = '<div class="msg err">Didn&rsquo;t send: ' + esc(d && d.error ? d.error : 'no connection. Try again, or text Bruce.') + '</div>';
-      update();
-    }
-  });
+    $('result').innerHTML = '<div class="msg ok">&#10003; Sent. Bruce &amp; Sue got an email about ' + esc(unit) + '. Thanks!</div>';
+    state.items = []; state.unit = ''; state.photos = []; $('note').value = ''; $('damage').value = '';
+    drawThumbs(); render(); loadOpen();
+  }
+  function failed() {
+    state.busy = false;
+    $('result').innerHTML = '<div class="msg err">Couldn&rsquo;t confirm it went through. Check your signal and tap Send again, or text Bruce.</div>';
+    update();
+  }
 });
 
 function showOpen(list) {
   if (!list) { $('open').innerHTML = '<div class="empty">Couldn&rsquo;t load the list right now.</div>'; return; }
-  if (!list.length) { $('open').innerHTML = '<div class="empty">Nothing waiting to be restocked.</div>'; return; }
+  if (!list.length) { $('open').innerHTML = '<div class="empty">Nothing waiting to be restocked or fixed.</div>'; return; }
   $('open').innerHTML = list.map(function (r) {
     return '<div class="card open-item" style="--uc:' + uvar(r.unit) + '"><div class="open-unit">' + esc(r.unit) + '</div>' +
-      '<div class="open-what">' + esc([r.items, r.note].filter(Boolean).join(' — ')) + '</div>' +
+      (r.damage ? '<div class="open-damage">&#9888;&#65039; Damage: ' + esc(r.damage) + (r.photos ? ' (' + r.photos + ' photo' + (r.photos > 1 ? 's' : '') + ')' : '') + '</div>' : '') +
+      ((r.items || r.note) ? '<div class="open-what">' + esc([r.items, r.note].filter(Boolean).join(' \u2014 ')) + '</div>' : '') +
       '<div class="open-meta">' + esc(r.name) + ' &middot; ' + esc(r.when) + '</div></div>';
   }).join('');
 }
@@ -198,6 +265,7 @@ function loadOpen() {
       if (d.units && d.units.length) UNITS = d.units;
       if (d.items && d.items.length) ITEMS = d.items;
       if (d.cleaners && d.cleaners.length) NAMES = d.cleaners;
+      if (d.maxPhotos) MAX_PHOTOS = d.maxPhotos;
       render();
     }
     showOpen(d && d.ok ? d.open : null);
