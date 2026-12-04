@@ -36,6 +36,7 @@ If you have questions about the tech, amenities, or local spots, feel free to me
 - Sue: (805) 297-0260
 
 {{weekend_guide}}
+{{socials}}
 Safe travels, and Go Cougs! 🐾
 
 Warmly,

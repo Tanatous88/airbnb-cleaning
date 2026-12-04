@@ -104,3 +104,34 @@ def test_cancelled_stays_are_hidden_everywhere(conn, monkeypatch):
     c.post(f"/api/stays/{gone_review}/cancelled", json={"cancelled": False})
     names = [r["guest_name"] for r in c.get("/api/dashboard").json()["reviews_due"]]
     assert sorted(names) == ["Angie Ostrowski", "Catherine Ayton"]
+
+
+def test_stay_filed_under_wrong_unit_is_not_cancelled_and_is_reported(conn, monkeypatch):
+    """The real flip-flop: booking is on the Nook's calendar, stay filed under the Cosmopolitan."""
+    conn.execute("UPDATE units SET ics_url = 'https://example.test/' || replace(name, ' ', '') "
+                 "WHERE name IN ('The Cosmopolitan', 'The Midnight Nook')")
+    conn.commit()
+    sid = add_stay(conn, "The Cosmopolitan", "Guest (see Airbnb)", 13, 15, code="HMMIXUP001")
+    served = {"https://example.test/TheCosmopolitan": _ics(_block(30, 31)),
+              "https://example.test/TheMidnightNook": _ics(_res(13, 15, "HMMIXUP001"))}
+    monkeypatch.setattr(queue, "_fetch", lambda url: served[url])
+    for _ in range(3):  # stable across repeated syncs
+        summary = queue.sync_calendars()
+        assert summary["cancelled"] == 0 and summary["restored"] == 0
+        assert not _stay(conn, sid)["cancelled_at"]
+    assert any("filed under The Cosmopolitan but is on The Midnight Nook" in e
+               for e in summary["errors"])
+
+
+def test_previously_wrongly_cancelled_stay_comes_back(conn, monkeypatch):
+    conn.execute("UPDATE units SET ics_url = 'https://example.test/' || replace(name, ' ', '') "
+                 "WHERE name IN ('The Cosmopolitan', 'The Midnight Nook')")
+    sid = add_stay(conn, "The Cosmopolitan", "Pam Lee", 13, 15, code="HMMIXUP002")
+    conn.execute("UPDATE stays SET cancelled_at = '2026-11-28T23:32:00+00:00' WHERE id = ?", (sid,))
+    conn.commit()
+    served = {"https://example.test/TheCosmopolitan": _ics(_block(30, 31)),
+              "https://example.test/TheMidnightNook": _ics(_res(13, 15, "HMMIXUP002"))}
+    monkeypatch.setattr(queue, "_fetch", lambda url: served[url])
+    summary = queue.sync_calendars()
+    assert summary["restored"] == 1 and summary["cancelled"] == 0
+    assert not _stay(conn, sid)["cancelled_at"]

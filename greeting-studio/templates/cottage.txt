@@ -37,6 +37,7 @@ If you need dining tips for downtown or have questions during your stay, message
 - Sue: (805) 297-0260
 
 {{weekend_guide}}
+{{socials}}
 Safe travels, and Go Cougs! 🐾
 
 Warmly,

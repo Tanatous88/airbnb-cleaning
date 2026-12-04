@@ -1305,6 +1305,8 @@ def sync_now():
 
 class SettingsIn(BaseModel):
     host_signature: Optional[str] = None
+    website_url: Optional[str] = None
+    instagram_handle: Optional[str] = None
     anthropic_model: Optional[str] = None
     queue_model: Optional[str] = None
     default_checkin_time: Optional[str] = None
@@ -1332,6 +1334,8 @@ def get_settings():
     try:
         return {
             "host_signature": db.get_setting(conn, "host_signature"),
+            "website_url": db.get_setting(conn, "website_url", ""),
+            "instagram_handle": db.get_setting(conn, "instagram_handle", ""),
             "anthropic_model": db.get_setting(conn, "anthropic_model"),
             "queue_model": db.get_setting(conn, "queue_model", "claude-haiku-4-5"),
             "default_checkin_time": db.get_setting(conn, "default_checkin_time"),
@@ -1385,6 +1389,18 @@ def update_settings(body: SettingsIn):
             if url and not url.startswith(("https://", "http://")):
                 raise HTTPException(status_code=400, detail="The weekend guide link must start with https://")
             db.set_setting(conn, "weekend_guide_url", url or queue_mod.WEEKEND_GUIDE_URL)
+        if body.website_url is not None:
+            site = re.sub(r"^https?://", "", body.website_url.strip()).rstrip("/")
+            if site and (" " in site or "." not in site):
+                raise HTTPException(status_code=400, detail="That website address doesn't look right")
+            db.set_setting(conn, "website_url", site)
+        if body.instagram_handle is not None:
+            handle = body.instagram_handle.strip().lstrip("@")
+            handle = re.sub(r"^(https?://)?(www\.)?instagram\.com/", "", handle).strip("/")
+            if handle and not re.fullmatch(r"[A-Za-z0-9._]{1,30}", handle):
+                raise HTTPException(status_code=400, detail="An Instagram handle is letters, numbers, "
+                                    "dots and underscores, up to 30 characters")
+            db.set_setting(conn, "instagram_handle", handle)
         if body.ha_url is not None:
             ha = body.ha_url.strip().rstrip("/")
             if ha and not ha.startswith(("http://", "https://")):

@@ -166,7 +166,8 @@ def _stay_problems(conn, stay, unit, tpl) -> list:
         if other:
             problems.append("missing " + ", ".join(other))
     if not (stay["confirmation_code"] or "").strip():
-        problems.append("no Airbnb confirmation code (can't open the thread or send)")
+        problems.append("direct booking (no Airbnb code) — send the welcome and door code "
+                        "yourself, outside Airbnb")
     return problems
 
 
