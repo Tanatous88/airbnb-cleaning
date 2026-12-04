@@ -91,6 +91,7 @@ def build_merge_values(conn, unit, stay) -> dict:
         "weekend_guide": _weekend_guide_blurb(
             stay["checkin_date"], stay["checkout_date"],
             db.get_setting(conn, "weekend_guide_url", "") or WEEKEND_GUIDE_URL),
+        "host_signature": db.get_setting(conn, "host_signature", "— Your hosts"),
     }
 
 
