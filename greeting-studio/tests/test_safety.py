@@ -30,7 +30,9 @@ def test_real_templates_raise_no_false_alarms(conn, path):
     tpl = open(path, encoding="utf-8").read()
     values = {"guest_first_name": "Pam", "checkin_time": "3:00 PM", "door_code": "1234",
               "wifi_network": "Net", "wifi_password": "pw",
-              "weekend_guide": queue._weekend_guide_blurb("2026-11-27", "2026-11-29")}
+              "weekend_guide": queue._weekend_guide_blurb("2026-11-27", "2026-11-29"),
+              "socials": "🌐 See all six of our stays: threeforksaccommodations.com\n"
+                         "📸 Follow the herd (and the monkey bread) on Instagram: @threeforksstays\n"}
     message = queue.render_local(tpl, values)
     assert safety.contacts(message), "templates do contain phone numbers"
     assert safety.unexpected(message, *queue.trusted_texts(conn, tpl, values)) == []

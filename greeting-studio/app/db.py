@@ -299,6 +299,10 @@ def init_db() -> None:
         # Home Assistant: the app POSTs the morning alert to a webhook on the
         # host's own Home Assistant, which pushes it to their phone.
         "ha_url": "",
+        # Shown near the sign-off of every welcome message ({{socials}}).
+        # The Instagram line only appears once a handle is set.
+        "website_url": "threeforksaccommodations.com",
+        "instagram_handle": "",
     }
     for k, v in defaults.items():
         conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))

@@ -1078,6 +1078,10 @@ async function renderSettings() {
     <h3>Host defaults</h3>
     <div class="grid2">
       <div><label>Host signature</label><input id="set-sig" value="${esc(s.host_signature)}"></div>
+      <div><label>Website <span class="muted">(shown near the end of every welcome message)</span></label>
+        <input id="set-website" value="${esc(s.website_url || "")}" placeholder="threeforksaccommodations.com"></div>
+      <div><label>Instagram handle <span class="muted">(leave blank until the account is live)</span></label>
+        <input id="set-instagram" value="${esc(s.instagram_handle ? "@" + s.instagram_handle : "")}" placeholder="@threeforksstays"></div>
       <div></div>
       <div><label>Default check-in time</label><input id="set-ci" value="${esc(s.default_checkin_time)}"></div>
       <div><label>Default checkout time</label><input id="set-co" value="${esc(s.default_checkout_time)}"></div>
@@ -1184,6 +1188,8 @@ async function saveSettings(btn) {
     const body = {
       anthropic_model: $("#set-model").value, queue_model: $("#set-queue-model").value,
       host_signature: $("#set-sig").value,
+      website_url: $("#set-website").value.trim(),
+      instagram_handle: $("#set-instagram").value.trim(),
       default_checkin_time: $("#set-ci").value, default_checkout_time: $("#set-co").value,
       core_items: core, listing_aliases: aliases,
       hosting_ics_url: $("#set-hosting-ics").value.trim(),

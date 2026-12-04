@@ -53,6 +53,18 @@ def _weekend_guide_blurb(checkin_iso: str, checkout_iso: str,
     )
 
 
+def socials_blurb(conn) -> str:
+    """The website / Instagram lines for {{socials}}; '' when neither is set."""
+    lines = []
+    site = db.get_setting(conn, "website_url", "").strip()
+    if site:
+        lines.append(f"🌐 See all six of our stays: {site}")
+    handle = db.get_setting(conn, "instagram_handle", "").strip().lstrip("@")
+    if handle:
+        lines.append(f"📸 Follow the herd (and the monkey bread) on Instagram: @{handle}")
+    return ("\n".join(lines) + "\n") if lines else ""
+
+
 def build_merge_values(conn, unit, stay) -> dict:
     amenities = json.loads(unit["amenities"] or "{}")
     first_name = stay["guest_name"].split()[0] if stay["guest_name"].strip() else "[MISSING]"
@@ -88,6 +100,7 @@ def build_merge_values(conn, unit, stay) -> dict:
                       or amenities.get("door_code_fallback") or "[MISSING]"),
         "wifi_network": amenities.get("wifi_network") or "[MISSING]",
         "wifi_password": amenities.get("wifi_password") or "[MISSING]",
+        "socials": socials_blurb(conn),
         "weekend_guide": _weekend_guide_blurb(
             stay["checkin_date"], stay["checkout_date"],
             db.get_setting(conn, "weekend_guide_url", "") or WEEKEND_GUIDE_URL),

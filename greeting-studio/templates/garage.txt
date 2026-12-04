@@ -45,6 +45,7 @@ We're right nearby if you need a hand during your stay:
 - Sue: (805) 297-0260
 
 {{weekend_guide}}
+{{socials}}
 Safe travels, and Go Cougs! 🐾
 
 Warmly,
