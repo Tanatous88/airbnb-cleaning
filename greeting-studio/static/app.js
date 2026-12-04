@@ -1072,7 +1072,7 @@ async function renderSettings() {
   <div class="card">
     <h3>Host defaults</h3>
     <div class="grid2">
-      <div><label>Host signature</label><input id="set-sig" value="${esc(s.host_signature)}"></div>
+      <div><label>Host signature</label><textarea id="set-sig" rows="5">${esc(s.host_signature || "")}</textarea></div>
       <div></div>
       <div><label>Default check-in time</label><input id="set-ci" value="${esc(s.default_checkin_time)}"></div>
       <div><label>Default checkout time</label><input id="set-co" value="${esc(s.default_checkout_time)}"></div>
