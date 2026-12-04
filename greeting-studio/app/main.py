@@ -534,6 +534,29 @@ def update_stay(stay_id: int, body: StayUpdate):
         conn.close()
 
 
+class StayUnitMove(BaseModel):
+    unit_id: int
+
+
+@app.post("/api/stays/{stay_id}/unit")
+def move_stay_unit(stay_id: int, body: StayUnitMove):
+    """File a stay under another unit - only if that unit's Airbnb calendar,
+    checked live, lists the booking (see queue.move_stay_to_unit)."""
+    conn = db.connect()
+    try:
+        stay = get_stay_or_404(conn, stay_id)
+        unit = get_unit_or_404(conn, body.unit_id)
+        try:
+            old_name = queue_mod.move_stay_to_unit(conn, stay, unit)
+        except queue_mod.MoveRefused as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        # Today's unsent card now uses the new unit's template, codes and wifi.
+        redrafted = queue_mod.redraft_cards_for_stay(conn, stay_id, redraft_ready=True)
+        return {"ok": True, "unit_name": unit["name"], "from_unit": old_name, "redrafted": redrafted}
+    finally:
+        conn.close()
+
+
 @app.delete("/api/stays/{stay_id}")
 def delete_stay(stay_id: int):
     conn = db.connect()

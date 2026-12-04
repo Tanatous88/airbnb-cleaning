@@ -654,6 +654,7 @@ async function openStay(stayId) {
   if (!s) { toast("Stay not found", true); return renderStays(); }
   currentStayCode = s.confirmation_code || "";
   const reviews = await api(`/api/stays/${stayId}/reviews`);
+  const units = await api("/api/units");
 
   main.innerHTML = `
   <button class="ghost" onclick="renderStays()">← All stays</button>
@@ -673,6 +674,9 @@ async function openStay(stayId) {
     <div class="grid2">
       <div><label>Airbnb confirmation code</label>
         <input id="stay-conf" value="${esc(s.confirmation_code || "")}" placeholder="HMABCDEFGH"></div>
+      <div><label>Unit <span class="muted">(moves only if the booking is on that unit's Airbnb calendar right now)</span></label>
+        <div class="row"><select id="stay-unit">${units.map(u => `<option value="${u.id}"${u.id === s.unit_id ? " selected" : ""}>${esc(u.name)}</option>`).join("")}</select>
+        <button class="secondary small" onclick="moveStayUnit(${s.id}, this)">Move</button></div></div>
     </div>
     <h3>Booking message from guest</h3>
     <textarea id="stay-booking-msg">${esc(s.booking_message || "")}</textarea>
@@ -803,6 +807,16 @@ async function saveStayMsgs(stayId, btn) {
     if (!re.length) toast("Saved ✓");
     else if (re.includes("needs_setup")) toast("Saved — today's card still needs something; check it on the Dashboard.", true);
     else toast("Saved ✓ Today's card on the Dashboard was redrafted and is ready.");
+    openStay(stayId);
+  } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
+}
+
+async function moveStayUnit(stayId, btn) {
+  const unitId = Number($("#stay-unit").value);
+  busy(btn, true);
+  try {
+    const r = await api(`/api/stays/${stayId}/unit`, { method: "POST", body: { unit_id: unitId } });
+    toast(`Moved from ${r.from_unit} to ${r.unit_name} \u2713 (the booking is on its Airbnb calendar)`);
     openStay(stayId);
   } catch (e) { toast(e.message, true); } finally { busy(btn, false); }
 }

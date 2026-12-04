@@ -293,6 +293,43 @@ def _reconcile_cancellations(conn, feeds: dict, summary: dict) -> None:
                 f"URL, or fix the stay's unit.")
 
 
+class MoveRefused(Exception):
+    """Why a stay was not moved to another unit (shown to the host)."""
+
+
+def move_stay_to_unit(conn, stay, unit) -> str:
+    """Re-file a stay under another unit, but only when that unit's Airbnb
+    calendar, downloaded right now, lists the booking's confirmation code.
+    Unsent queue cards move with it. Returns the old unit's name."""
+    old = conn.execute("SELECT name FROM units WHERE id = ?", (stay["unit_id"],)).fetchone()
+    old_name = old["name"] if old else "?"
+    if stay["unit_id"] == unit["id"]:
+        raise MoveRefused(f"This stay is already filed under {unit['name']}.")
+    code = (stay["confirmation_code"] or "").strip()
+    if not code:
+        raise MoveRefused("This stay has no Airbnb confirmation code, so there's nothing to look "
+                          "up on the other unit's Airbnb calendar. Only Airbnb bookings can be moved.")
+    url = (unit["ics_url"] or "").strip()
+    if not url:
+        raise MoveRefused(f"{unit['name']} has no Airbnb calendar feed set, so the booking can't be "
+                          f"checked. Add the feed on that unit's page first.")
+    try:
+        listed = parsers.parse_ics(_fetch(url))
+    except Exception as e:
+        raise MoveRefused(f"Couldn't download {unit['name']}'s Airbnb calendar ({e}). "
+                          f"The stay is still under {old_name}; try again in a minute.")
+    if code not in {(s.get("confirmation_code") or "").strip() for s in listed}:
+        raise MoveRefused(f"{code} isn't on {unit['name']}'s Airbnb calendar right now, so the "
+                          f"stay is still under {old_name}.")
+    conn.execute("UPDATE stays SET unit_id = ? WHERE id = ?", (unit["id"], stay["id"]))
+    conn.execute("UPDATE daily_queue SET unit_id = ? WHERE stay_id = ? AND status != 'sent'",
+                 (unit["id"], stay["id"]))
+    conn.commit()
+    audit("stay_moved", unit["name"], stay["guest_name"],
+          f"stay {stay['id']} {code} from {old_name} (on {unit['name']}'s Airbnb calendar)")
+    return old_name
+
+
 def sync_calendars() -> dict:
     """Pull bookings from (1) each unit's Airbnb iCal feed (dates + confirmation
     codes; Airbnb omits guest names) and (2) the enriched 'Hosting Schedules'
