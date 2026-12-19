@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import audit as audit_mod
-from . import db, maintenance, notify, parsers, safety
+from . import db, hq_api, maintenance, notify, parsers, safety
 from . import queue as queue_mod
 from .claude import ClaudeError, ask_claude, render_prompt, set_api_key
 from .queue import build_merge_values, read_thread_context
@@ -1486,4 +1486,5 @@ def index():
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
+app.include_router(hq_api.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
